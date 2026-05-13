@@ -1,0 +1,131 @@
+# Организационная структура API
+
+API для управления подразделениями и сотрудниками с поддержкой древовидной структуры.
+
+## Технологии
+
+- Go 1.23
+- GORM (ORM)
+- PostgreSQL
+- Docker / docker-compose
+- Goose (миграции)
+
+## Быстрый старт
+
+```bash
+docker-compose up --build
+```
+
+Сервер будет доступен: `http://localhost:8080`
+
+## Миграции
+
+```bash
+go install github.com/pressly/goose/v3/cmd/goose@latest
+goose -dir migrations postgres "host=localhost user=postgres password=postgres dbname=org_structure sslmode=disable" up
+```
+
+## API Endpoints
+
+| Method | Endpoint | Описание |
+|--------|----------|----------|
+| POST | `/api/v1/departments` | Создать подразделение |
+| GET | `/api/v1/departments/{id}` | Получить подразделение (с детьми и сотрудниками) |
+| PATCH | `/api/v1/departments/{id}` | Обновить название / переместить |
+| DELETE | `/api/v1/departments/{id}` | Удалить (cascade или reassign) |
+| POST | `/api/v1/departments/{id}/employees` | Создать сотрудника в подразделении |
+
+## Примеры запросов
+
+### Создать подразделение
+
+```bash
+curl -X POST http://localhost:8080/api/v1/departments \
+  -H "Content-Type: application/json" \
+  -d '{"name": "IT Department"}'
+```
+
+### Создать дочернее подразделение
+
+```bash
+curl -X POST http://localhost:8080/api/v1/departments \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Backend", "parent_id": 1}'
+```
+
+### Создать сотрудника
+
+```bash
+curl -X POST http://localhost:8080/api/v1/departments/1/employees \
+  -H "Content-Type: application/json" \
+  -d '{"full_name": "Иван Иванов", "position": "Senior Developer", "hired_at": "2024-01-15"}'
+```
+
+### Получить дерево с глубиной 3 и сотрудниками
+
+```bash
+curl "http://localhost:8080/api/v1/departments/1?depth=3&include_employees=true"
+```
+
+### Переместить подразделение
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/departments/2 \
+  -H "Content-Type: application/json" \
+  -d '{"parent_id": 3}'
+```
+
+### Удалить с перемещением сотрудников
+
+```bash
+curl -X DELETE "http://localhost:8080/api/v1/departments/1?mode=reassign&reassign_to_department_id=2"
+```
+
+### Удалить каскадно
+
+```bash
+curl -X DELETE "http://localhost:8080/api/v1/departments/1?mode=cascade"
+```
+
+## Защита от циклических ссылок
+
+API проверяет, чтобы при перемещении подразделения не возникало циклических зависимостей.
+
+## Переменные окружения
+
+Создайте `.env` файл:
+
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=org_structure
+DB_SSLMODE=disable
+SERVER_PORT=8080
+LOG_LEVEL=info
+```
+
+## Запуск тестов
+
+```bash
+go test ./...
+```
+
+## Структура проекта
+
+```text
+org-structure-api/
+├── cmd/api/main.go
+├── internal/
+│   ├── handler/
+│   ├── service/
+│   ├── repository/
+│   └── models/
+├── migrations/
+├── docker-compose.yml
+├── Dockerfile
+├── go.mod
+├── go.sum
+└── README.md
+```
